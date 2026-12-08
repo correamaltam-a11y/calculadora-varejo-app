@@ -40,14 +40,11 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
 <header><h1>Painel · Etiqueta Certa</h1><button class="sec" id="sair" hidden>Sair</button></header>
 <main>
 <form id="login">
-  <p>Digite o e-mail do dono do painel. Vamos enviar um código para ele.</p>
-  <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="seu@email.com" aria-label="E-mail do dono" required>
-  <button type="submit" id="l-btn">Enviar código</button>
-</form>
-<form id="codigo-form" hidden style="max-width:360px;margin:20px auto;display:grid;gap:12px">
-  <p>Digite o código que chegou no e-mail. Se o e-mail trouxer um link, pode ignorar o link.</p>
-  <input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Código do e-mail" aria-label="Código do e-mail" required>
-  <button type="submit" id="o-btn">Entrar</button>
+  <p>Entre com o e-mail e a senha do dono do painel (a mesma conta do Dr. Agenda).</p>
+  <input id="email" type="email" autocomplete="username" inputmode="email" placeholder="seu@email.com" aria-label="E-mail do dono" required>
+  <input id="pass" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha">
+  <button type="submit" id="l-btn">Entrar</button>
+  <button type="button" class="sec" id="l-link">Prefiro receber um link por e-mail</button>
 </form>
 <div id="app" hidden>
   <div class="card">
@@ -92,7 +89,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function data(d){return d?new Date(d).toLocaleDateString('pt-BR',{timeZone:'UTC'}):''}
 function listar(){
   return api({acao:'listar'}).then(function(j){
-    $('login').hidden=true;$('codigo-form').hidden=true;$('app').hidden=false;$('sair').hidden=false;msg('');
+    $('login').hidden=true;$('app').hidden=false;$('sair').hidden=false;msg('');
     $('lista').innerHTML=j.codigos.length?j.codigos.map(function(c){
       var bl=c.status==='bloqueado';
       return '<div class="cli"><div class="top"><span class="cod">'+esc(c.codigo)+'</span><span class="tag'+(bl?' b':'')+'">'+(bl?'Bloqueado':'Ativo')+'</span></div>'+
@@ -105,15 +102,15 @@ function listar(){
   });
 }
 $('login').addEventListener('submit',function(e){e.preventDefault();var btn=$('l-btn');btn.disabled=true;msg('');
-  fetch(SB+'/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),create_user:false})})
-   .then(function(r){if(r.ok){msg('Enviamos o código. Pode demorar um minuto.');$('codigo-form').hidden=false;$('otp').focus()}else msg('Não foi possível enviar o código agora. Tente de novo em alguns minutos.',true)})
-   .catch(function(){msg('Sem conexão com a internet.',true)}).then(function(){btn.disabled=false})});
-$('codigo-form').addEventListener('submit',function(e){e.preventDefault();var btn=$('o-btn');btn.disabled=true;msg('');
-  fetch(SB+'/auth/v1/verify',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({type:'email',email:$('email').value.trim(),token:$('otp').value.replace(/\s/g,'')})})
+  fetch(SB+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),password:$('pass').value})})
    .then(function(r){return r.json()}).then(function(j){
-     if(!j.access_token){msg('Código errado ou vencido. Confira ou peça outro.',true);return}
+     if(!j.access_token){msg('E-mail ou senha incorretos.',true);return}
      guardar({a:j.access_token,r:j.refresh_token});return listar().catch(function(x){guardar(null);msg(x.status===401?'Esta conta não é a do dono do painel.':x.message,true)})})
    .catch(function(){msg('Sem conexão com a internet.',true)}).then(function(){btn.disabled=false})});
+$('l-link').addEventListener('click',function(){var em=$('email').value.trim();if(!em){msg('Digite o e-mail primeiro.',true);return}msg('');
+  fetch(SB+'/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email:em,create_user:false})})
+   .then(function(r){if(r.ok)msg('Enviamos um link. Clique uma vez no e-mail mais novo.');else msg('Não foi possível enviar agora. Tente de novo em alguns minutos.',true)})
+   .catch(function(){msg('Sem conexão com a internet.',true)})});
 $('sair').addEventListener('click',function(){guardar(null);location.reload()});
 $('n-ok').addEventListener('click',function(){
   api({acao:'criar',nome:$('n-nome').value,max_aparelhos:$('n-max').value,valido_ate:$('n-val').value}).then(function(j){
