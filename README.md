@@ -1,4 +1,6 @@
-# Calculadora de Preço Varejo
+<img src="logo.svg" alt="Logo Etiqueta Certa" width="72">
+
+# Etiqueta Certa
 
 Calculadora de preço de venda para lojas de varejo, pelo método do markup divisor.
 

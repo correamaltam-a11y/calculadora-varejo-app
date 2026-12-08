@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calculadora de Preço Varejo</title>
+<title>Etiqueta Certa · Calculadora de preço de venda</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo.svg">
+<meta name="theme-color" content="#4a1740">
 <meta name="claude:search" content="Calculadora de precificação para lojas de varejo no Brasil, pelo método do markup divisor. A lojista configura regime tributário (MEI, Simples Nacional, Lucro Presumido, Lucro Real) ou lança os números reais de vários meses (mensal, trimestral, semestral, anual) para tirar a média de custo fixo, imposto e taxa de cartão, e na hora da compra digita o preço do fornecedor para ver o preço de venda sugerido numa etiqueta, o lucro por peça, o preço máximo de compra e o desconto máximo. Parece uma etiqueta de roupa com a conta aberta abaixo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -21,6 +24,7 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 .top{background:var(--plum);color:#fff;padding:20px max(4vw,16px) 0}
 .top h1{font-weight:800;font-size:clamp(28px,4.5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 4px;text-wrap:balance}
+.top h1{display:flex;align-items:center;gap:12px}.top h1 img{width:clamp(36px,5vw,48px);height:auto;border-radius:11px;box-shadow:0 0 0 2px #ffffff26;flex:none}
 .top p{margin:0 0 14px;color:#ecd3e5;max-width:64ch}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:600;min-height:44px}
@@ -89,8 +93,8 @@ td:first-child input{min-width:10em}
 </head>
 <body>
 <header class="top">
-<h1>Calculadora de preço de venda</h1>
-<p>Digite o preço do fornecedor e veja na hora por quanto vender, quanto sobra de lucro e até quanto vale pagar.</p>
+<h1><img src="logo.svg" alt="" width="48" height="48">Etiqueta Certa</h1>
+<p>Calculadora de preço de venda. Digite o preço do fornecedor e veja na hora por quanto vender, quanto sobra de lucro e até quanto vale pagar.</p>
 <nav><a href="#produto" data-v="produto">Produto</a><a href="#loja" data-v="loja">Minha loja</a><a href="#aliquotas" data-v="aliquotas">Impostos</a></nav>
 </header>
 <main>
