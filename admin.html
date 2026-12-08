@@ -31,6 +31,10 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
 .meta{color:var(--mute);font-size:14px}
 .acoes{display:flex;gap:8px;flex-wrap:wrap}
 [hidden]{display:none!important}
+.ped{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;display:grid;gap:8px;background:#fff}
+.zap{background:#fff;border:2px dashed var(--ok);border-radius:12px;padding:14px;margin-bottom:20px;display:grid;gap:10px}
+.zap pre{white-space:pre-wrap;font:inherit;margin:0;background:var(--pink);border-radius:10px;padding:10px}
+a.btn{display:inline-block;font-weight:700;border-radius:10px;padding:10px 14px;background:var(--ok);color:#fff;text-decoration:none;min-height:42px}
 #login{max-width:360px;margin:60px auto;display:grid;gap:12px}
 #msg{min-height:1.5em;font-weight:600}
 .novo{font:800 22px ui-monospace,Consolas,monospace;background:#fff;border:2px dashed var(--coral);border-radius:12px;padding:12px;margin-top:12px;display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -45,6 +49,11 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
   <button type="submit">Entrar</button>
 </form>
 <div id="app" hidden>
+  <div id="zap" class="zap" hidden></div>
+  <div class="card" id="ped-card" hidden>
+    <h2>Pedidos de acesso <span id="ped-n"></span></h2>
+    <div id="pedidos"></div>
+  </div>
   <div class="card">
     <h2>Gerar código novo</h2>
     <div class="row">
@@ -71,9 +80,28 @@ function api(corpo){
 }
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function data(d){return d?new Date(d).toLocaleDateString('pt-BR',{timeZone:'UTC'}):''}
+function foneBr(w){var d=String(w).replace(/^55/,'');return d.length===11?'('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7):d.length===10?'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6):w}
+function pedidos(){
+  return api({acao:'pedidos'}).then(function(j){
+    $('ped-card').hidden=!j.pedidos.length;$('ped-n').textContent='('+j.pedidos.length+')';
+    $('pedidos').innerHTML=j.pedidos.map(function(p){
+      return '<div class="ped"><div><strong>'+esc(p.nome)+'</strong> · WhatsApp '+esc(foneBr(p.whatsapp))+(p.email?' · '+esc(p.email):'')+'</div>'+
+      '<div class="meta">Pedido em '+new Date(p.criado_em).toLocaleString('pt-BR')+'</div>'+
+      '<div class="row"><label>Aparelhos<input class="p-max" type="number" min="1" max="20" value="2"></label><label>Vale até (opcional)<input class="p-val" type="date"></label>'+
+      '<button class="mini" data-a="aprovar" data-id="'+p.id+'">Aprovar</button><button class="mini bad" data-a="recusar" data-id="'+p.id+'">Recusar</button></div></div>'}).join('');
+  });
+}
+function mostrarZap(r,aparelhos){
+  var txt='Olá, '+r.nome+'! Seu acesso ao Etiqueta Certa foi liberado.\n\n1) Abra: https://etiqueta-varejo.vercel.app\n2) Digite o código: '+r.codigo+'\n\nO código vale para '+aparelhos+(aparelhos==1?' aparelho':' aparelhos')+'. Qualquer dúvida, é só chamar aqui!';
+  var z=$('zap');z.hidden=false;
+  z.innerHTML='<strong>Acesso aprovado. Envie esta mensagem para '+esc(r.nome)+':</strong><pre id="zap-txt">'+esc(txt)+'</pre><div class="acoes"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/'+r.whatsapp+'?text='+encodeURIComponent(txt)+'">Enviar pelo WhatsApp</a><button class="sec" id="zap-copy">Copiar mensagem</button><button class="sec" id="zap-fechar">Fechar</button></div>';
+  $('zap-copy').onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){msg('Mensagem copiada.')}).catch(function(){msg('Selecione e copie a mensagem manualmente.',true)})};
+  $('zap-fechar').onclick=function(){z.hidden=true;z.innerHTML=''};
+  z.scrollIntoView({behavior:'smooth',block:'center'});
+}
 function listar(){
   return api({acao:'listar'}).then(function(j){
-    $('login').hidden=true;$('app').hidden=false;$('sair').hidden=false;msg('');
+    $('login').hidden=true;$('app').hidden=false;$('sair').hidden=false;msg('');pedidos().catch(function(){});
     $('lista').innerHTML=j.codigos.length?j.codigos.map(function(c){
       var bl=c.status==='bloqueado';
       return '<div class="cli"><div class="top"><span class="cod">'+esc(c.codigo)+'</span><span class="tag'+(bl?' b':'')+'">'+(bl?'Bloqueado':'Ativo')+'</span></div>'+
@@ -95,6 +123,11 @@ $('n-ok').addEventListener('click',function(){
     $('novo').style.display='flex';$('novo-cod').textContent=j.codigo;$('n-nome').value='';listar()}).catch(function(x){msg(x.message,true)})});
 $('copiar').addEventListener('click',function(){var t=$('novo-cod').textContent;
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){msg('Código copiado.')}).catch(function(){msg('Selecione e copie o código manualmente.',true)})});
+$('pedidos').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-a]');if(!b)return;var a=b.dataset.a,box=b.closest('.ped');
+  if(a==='recusar'){if(!confirm('Recusar este pedido? O cliente não recebe aviso.'))return;api({acao:'recusar',id:b.dataset.id}).then(listar).catch(function(x){msg(x.message,true)});return}
+  var max=parseInt(box.querySelector('.p-max').value)||2;b.disabled=true;
+  api({acao:'aprovar',id:b.dataset.id,max_aparelhos:max,valido_ate:box.querySelector('.p-val').value}).then(function(r){mostrarZap(r,Math.min(20,Math.max(1,max)));return listar()}).catch(function(x){msg(x.message,true);b.disabled=false})});
 $('lista').addEventListener('click',function(e){
   var b=e.target.closest('button[data-a]');if(!b)return;var a=b.dataset.a;
   if(a==='editar_abrir'){var ed=b.closest('.cli').querySelector('.edit');ed.hidden=!ed.hidden;return}

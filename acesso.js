@@ -14,6 +14,7 @@ function chamar(codigo){
 }
 var MSG={invalido:'Código não encontrado. Confira e tente de novo.',bloqueado:'Este código está bloqueado. Fale com quem vendeu o acesso.',vencido:'Este código venceu. Fale com quem vendeu o acesso.',
   limite:'Este código já está liberado no número máximo de aparelhos.',muitas:'Muitas tentativas. Espere alguns minutos.',erro:'Não deu certo agora. Tente de novo em instantes.'};
+var PMSG={nome:'Digite seu nome.',whatsapp:'Confira o WhatsApp: precisa do DDD, por exemplo (11) 99999-8888.',email:'Confira o e-mail ou deixe em branco.',muitas:'Muitos pedidos. Tente de novo mais tarde.',erro:'Não deu certo agora. Tente de novo em instantes.'};
 function trancar(){root.classList.add('ec-trava');mostrar()}
 function liberar(){root.classList.remove('ec-trava');var g=document.getElementById('ec-gate');if(g)g.remove()}
 var st=ler();
@@ -36,7 +37,15 @@ function mostrar(){
     d.innerHTML='<form id="ec-form" autocomplete="off"><img src="logo.svg" alt="" width="64" height="64"><h1>Etiqueta Certa</h1>'+
       '<p>Digite o código de acesso que você recebeu.</p>'+
       '<input id="ec-cod" placeholder="ETQ-XXXX-XXXX" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" aria-label="Código de acesso">'+
-      '<button id="ec-btn" type="submit">Entrar</button><p id="ec-msg" role="alert"></p></form>';
+      '<button id="ec-btn" type="submit">Entrar</button><p id="ec-msg" role="alert"></p>'+
+      '<button id="ec-pedir" type="button" class="ec-sec">Não tenho código: solicitar acesso</button></form>'+
+      '<form id="ec-pform" autocomplete="on" hidden><img src="logo.svg" alt="" width="64" height="64"><h1>Solicitar acesso</h1>'+
+      '<p>Deixe seus dados. Quando o acesso for liberado, você recebe o código pelo WhatsApp.</p>'+
+      '<input class="ec-txt" id="ec-pn" name="name" placeholder="Seu nome" maxlength="80" autocomplete="name" aria-label="Seu nome" required>'+
+      '<input class="ec-txt" id="ec-pw" name="tel" type="tel" inputmode="tel" placeholder="WhatsApp com DDD" maxlength="20" autocomplete="tel" aria-label="WhatsApp com DDD" required>'+
+      '<input class="ec-txt" id="ec-pe" name="email" type="email" placeholder="E-mail (opcional)" maxlength="120" autocomplete="email" aria-label="E-mail (opcional)">'+
+      '<button id="ec-pbtn" type="submit">Enviar pedido</button><p id="ec-pmsg" role="alert"></p>'+
+      '<button id="ec-voltar" type="button" class="ec-sec">Voltar</button></form>';
     document.body.appendChild(d);
     var inp=document.getElementById('ec-cod'),btn=document.getElementById('ec-btn');
     inp.addEventListener('input',function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -51,6 +60,18 @@ function mostrar(){
       .then(function(){btn.disabled=false;btn.textContent='Entrar'});
     });
     inp.focus();
+    var f1=document.getElementById('ec-form'),f2=document.getElementById('ec-pform');
+    function pmsg(t){document.getElementById('ec-pmsg').textContent=t}
+    document.getElementById('ec-pedir').addEventListener('click',function(){f1.hidden=true;f2.hidden=false;document.getElementById('ec-pn').focus()});
+    document.getElementById('ec-voltar').addEventListener('click',function(){f2.hidden=true;f1.hidden=false;inp.focus()});
+    f2.addEventListener('submit',function(ev){ev.preventDefault();var b=document.getElementById('ec-pbtn');b.disabled=true;pmsg('');
+      fetch(URL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'solicitar',nome:document.getElementById('ec-pn').value,whatsapp:document.getElementById('ec-pw').value,email:document.getElementById('ec-pe').value})})
+       .then(function(r){return r.json()}).then(function(r){
+         if(r.ok){f2.innerHTML='<h1>Pedido enviado</h1><p>Assim que o acesso for liberado, você recebe o código pelo WhatsApp que informou.</p><button type="button" class="ec-sec" id="ec-fim">Já tenho o código</button>';
+           document.getElementById('ec-fim').addEventListener('click',function(){location.reload()})}
+         else pmsg(PMSG[r.motivo]||PMSG.erro)})
+       .catch(function(){pmsg('Sem conexão com a internet. Conecte e tente de novo.')}).then(function(){b.disabled=false});
+    });
   }
   if(document.body)montar();else document.addEventListener('DOMContentLoaded',montar);
 }
