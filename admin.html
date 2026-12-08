@@ -80,8 +80,10 @@ function listar(){
       '<div><strong>'+esc(c.nome||'(sem nome)')+'</strong></div>'+
       '<div class="meta">Aparelhos: '+c.aparelhos+' de '+c.max_aparelhos+(c.ultimo_uso?' · último uso '+new Date(c.ultimo_uso).toLocaleString('pt-BR'):' · ainda não usado')+(c.valido_ate?' · vale até '+data(c.valido_ate):'')+'</div>'+
       '<div class="acoes">'+(bl?'<button class="mini" data-a="liberar" data-id="'+c.id+'">Liberar</button>':'<button class="mini bad" data-a="bloquear" data-id="'+c.id+'">Bloquear</button>')+
+      '<button class="mini sec" data-a="editar_abrir" data-id="'+c.id+'">Editar</button>'+
       '<button class="mini sec" data-a="zerar_aparelhos" data-id="'+c.id+'">Zerar aparelhos</button>'+
-      '<button class="mini sec" data-a="excluir" data-id="'+c.id+'">Excluir</button></div></div>';
+      '<button class="mini sec" data-a="excluir" data-id="'+c.id+'">Excluir</button></div>'+
+      '<div class="edit" hidden><div class="row"><label class="full">Nome<input class="e-nome" maxlength="80" value="'+esc(c.nome)+'"></label><label>Aparelhos<input class="e-max" type="number" min="1" max="20" value="'+c.max_aparelhos+'"></label><label>Vale até<input class="e-val" type="date" value="'+(c.valido_ate?String(c.valido_ate).slice(0,10):'')+'"></label><button class="mini" data-a="editar_salvar" data-id="'+c.id+'">Salvar</button></div></div></div>';
     }).join(''):'<p class="meta">Nenhum código ainda. Gere o primeiro acima.</p>';
   });
 }
@@ -95,6 +97,9 @@ $('copiar').addEventListener('click',function(){var t=$('novo-cod').textContent;
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){msg('Código copiado.')}).catch(function(){msg('Selecione e copie o código manualmente.',true)})});
 $('lista').addEventListener('click',function(e){
   var b=e.target.closest('button[data-a]');if(!b)return;var a=b.dataset.a;
+  if(a==='editar_abrir'){var ed=b.closest('.cli').querySelector('.edit');ed.hidden=!ed.hidden;return}
+  if(a==='editar_salvar'){var cl=b.closest('.cli');
+    api({acao:'editar',id:b.dataset.id,nome:cl.querySelector('.e-nome').value,max_aparelhos:cl.querySelector('.e-max').value,valido_ate:cl.querySelector('.e-val').value}).then(function(){return listar()}).then(function(){msg('Salvo.')}).catch(function(x){msg(x.message,true)});return}
   var conf={excluir:'Excluir este código para sempre?',zerar_aparelhos:'Zerar os aparelhos deste código? Todos os aparelhos registrados serão apagados e vão precisar digitar o código de novo (as 2 vagas ficam livres).'}[a];
   if(conf&&!confirm(conf))return;
   api({acao:a,id:b.dataset.id}).then(listar).catch(function(x){msg(x.message,true)})});
