@@ -90,6 +90,20 @@ td:first-child input{min-width:10em}
 .mbar strong{font-size:22px;color:#ffb3c1}}
 @media(max-width:600px){.big div:last-child:nth-child(odd){grid-column:1/-1}table{font-size:13px}th,td{padding:6px 4px}}
 </style>
+<style>
+html.ec-trava body>*:not(#ec-gate){display:none!important}
+#ec-gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--plum);color:#fff;text-align:center}
+#ec-gate form{width:min(100%,360px);display:grid;gap:14px;justify-items:center}
+#ec-gate img{border-radius:16px;box-shadow:0 0 0 2px #ffffff26}
+#ec-gate h1{margin:0;font-weight:800;font-size:32px}
+#ec-gate p{margin:0;color:#ecd3e5}
+#ec-gate input{width:100%;font:800 24px Archivo,system-ui,sans-serif;letter-spacing:.08em;text-align:center;padding:14px;border-radius:12px;border:2px solid #ffffff40;background:#ffffff14;color:#fff;text-transform:uppercase}
+#ec-gate input::placeholder{color:#ffffff66}
+#ec-gate button{width:100%;font:800 18px Archivo,system-ui,sans-serif;padding:14px;border:0;border-radius:12px;background:var(--coral);color:#fff;min-height:48px;cursor:pointer}
+#ec-gate button:disabled{opacity:.6}
+#ec-msg{min-height:1.5em;color:#ffb3c1!important;font-weight:600}
+</style>
+<script src="acesso.js"></script>
 </head>
 <body>
 <header class="top">

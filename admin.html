@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel · Etiqueta Certa</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+:root{--plum:#4a1740;--coral:#e2304f;--pink:#fdeaf0;--line:#e6d3de;--ink:#22101f;--mute:#6d5868;--ok:#1f9d6b;--bad:#d42a3c}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--plum);color:#fff;padding:16px max(4vw,16px);display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{margin:0;font-size:22px}
+main{max-width:980px;margin:0 auto;padding:20px max(4vw,16px)}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;background:var(--coral);color:#fff;min-height:42px}
+button.sec{background:var(--pink);color:var(--plum)}
+button.mini{padding:6px 10px;min-height:34px;font-size:14px}
+button.bad{background:#fff;color:var(--bad);border:1px solid var(--bad)}
+input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-height:42px;width:100%}
+.card{background:var(--pink);border-radius:14px;padding:16px;margin-bottom:20px}
+.card h2{margin:0 0 10px;font-size:18px}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+@media(max-width:700px){.row{grid-template-columns:1fr 1fr}.row .full{grid-column:1/-1}}
+.cli{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;display:grid;gap:8px}
+.cli .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.cod{font:800 20px ui-monospace,Consolas,monospace;letter-spacing:.04em}
+.tag{font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;color:#fff;background:var(--ok)}
+.tag.b{background:var(--bad)}
+.meta{color:var(--mute);font-size:14px}
+.acoes{display:flex;gap:8px;flex-wrap:wrap}
+#login{max-width:360px;margin:60px auto;display:grid;gap:12px}
+#msg{min-height:1.5em;font-weight:600}
+.novo{font:800 22px ui-monospace,Consolas,monospace;background:#fff;border:2px dashed var(--coral);border-radius:12px;padding:12px;margin-top:12px;display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><h1>Painel · Etiqueta Certa</h1><button class="sec" id="sair" hidden>Sair</button></header>
+<main>
+<form id="login">
+  <p>Digite a senha do painel.</p>
+  <input id="senha" type="password" autocomplete="current-password" aria-label="Senha do painel">
+  <button type="submit">Entrar</button>
+</form>
+<div id="app" hidden>
+  <div class="card">
+    <h2>Gerar código novo</h2>
+    <div class="row">
+      <label class="full">Nome do cliente (só para você)<input id="n-nome" maxlength="80" placeholder="Ex.: Loja da Maria"></label>
+      <label>Aparelhos<input id="n-max" type="number" min="1" max="20" value="2"></label>
+      <label>Vale até (opcional)<input id="n-val" type="date"></label>
+      <button id="n-ok">Gerar</button>
+    </div>
+    <div class="novo" id="novo"><span id="novo-cod"></span><button class="sec" id="copiar">Copiar</button></div>
+  </div>
+  <h2>Clientes</h2>
+  <div id="lista"></div>
+</div>
+<p id="msg" role="alert"></p>
+</main>
+<script>
+var API='https://xnpxvdwrbhfqhqdbmceh.supabase.co/functions/v1/etiqueta-admin';
+var $=function(i){return document.getElementById(i)};
+var senha=sessionStorage.getItem('ec-adm')||'';
+function msg(t,ruim){var e=$('msg');e.textContent=t||'';e.style.color=ruim?'var(--bad)':'var(--ok)'}
+function api(corpo){
+  return fetch(API,{method:'POST',headers:{'Content-Type':'application/json','x-admin-senha':senha},body:JSON.stringify(corpo)})
+   .then(function(r){return r.json().then(function(j){if(!j.ok)throw new Error(j.erro||'Erro');return j})});
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function data(d){return d?new Date(d).toLocaleDateString('pt-BR',{timeZone:'UTC'}):''}
+function listar(){
+  return api({acao:'listar'}).then(function(j){
+    $('login').hidden=true;$('app').hidden=false;$('sair').hidden=false;msg('');
+    $('lista').innerHTML=j.codigos.length?j.codigos.map(function(c){
+      var bl=c.status==='bloqueado';
+      return '<div class="cli"><div class="top"><span class="cod">'+esc(c.codigo)+'</span><span class="tag'+(bl?' b':'')+'">'+(bl?'Bloqueado':'Ativo')+'</span></div>'+
+      '<div><strong>'+esc(c.nome||'(sem nome)')+'</strong></div>'+
+      '<div class="meta">Aparelhos: '+c.aparelhos+' de '+c.max_aparelhos+(c.ultimo_uso?' · último uso '+new Date(c.ultimo_uso).toLocaleString('pt-BR'):' · ainda não usado')+(c.valido_ate?' · vale até '+data(c.valido_ate):'')+'</div>'+
+      '<div class="acoes">'+(bl?'<button class="mini" data-a="liberar" data-id="'+c.id+'">Liberar</button>':'<button class="mini bad" data-a="bloquear" data-id="'+c.id+'">Bloquear</button>')+
+      '<button class="mini sec" data-a="zerar_aparelhos" data-id="'+c.id+'">Soltar aparelhos</button>'+
+      '<button class="mini sec" data-a="excluir" data-id="'+c.id+'">Excluir</button></div></div>';
+    }).join(''):'<p class="meta">Nenhum código ainda. Gere o primeiro acima.</p>';
+  });
+}
+$('login').addEventListener('submit',function(e){e.preventDefault();senha=$('senha').value;
+  listar().then(function(){sessionStorage.setItem('ec-adm',senha)}).catch(function(x){msg(x.message,true)})});
+$('sair').addEventListener('click',function(){sessionStorage.removeItem('ec-adm');location.reload()});
+$('n-ok').addEventListener('click',function(){
+  api({acao:'criar',nome:$('n-nome').value,max_aparelhos:$('n-max').value,valido_ate:$('n-val').value}).then(function(j){
+    $('novo').style.display='flex';$('novo-cod').textContent=j.codigo;$('n-nome').value='';listar()}).catch(function(x){msg(x.message,true)})});
+$('copiar').addEventListener('click',function(){var t=$('novo-cod').textContent;
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){msg('Código copiado.')}).catch(function(){msg('Selecione e copie o código manualmente.',true)})});
+$('lista').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-a]');if(!b)return;var a=b.dataset.a;
+  var conf={excluir:'Excluir este código para sempre?',zerar_aparelhos:'Soltar todos os aparelhos deste código?'}[a];
+  if(conf&&!confirm(conf))return;
+  api({acao:a,id:b.dataset.id}).then(listar).catch(function(x){msg(x.message,true)})});
+if(senha)listar().catch(function(){sessionStorage.removeItem('ec-adm')});
+</script>
+</body>
+</html>
