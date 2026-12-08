@@ -2,7 +2,7 @@
    A conferência é feita no servidor; aqui só ficam o código digitado e a data da última conferência. */
 (function(){
 var URL_API='https://xnpxvdwrbhfqhqdbmceh.supabase.co/functions/v1/etiqueta-licenca';
-var K='ec-licenca',DIAS_OFFLINE=7,RECONFERIR_HORAS=12;
+var K='ec-licenca',DIAS_OFFLINE=7,RECONFERIR_MIN=30;
 var root=document.documentElement;
 function ler(){try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}}
 function gravar(o){try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}}
@@ -20,8 +20,12 @@ function liberar(){root.classList.remove('ec-trava');var g=document.getElementBy
 var st=ler();
 var agora=Date.now();
 if(st.codigo&&st.ok&&agora-st.ok<DIAS_OFFLINE*864e5){
-  if(agora-st.ok>RECONFERIR_HORAS*36e5)reconferir(st.codigo);
+  // Abre na hora (sem piscar a tela de código), mas confere no servidor sempre que abrir.
+  // Sem internet, segue valendo até o prazo offline; com internet, código apagado ou bloqueado trava.
+  reconferir(st.codigo);
 }else trancar();
+document.addEventListener('visibilitychange',function(){var s=ler();
+  if(document.visibilityState==='visible'&&s.codigo&&Date.now()-(s.ok||0)>RECONFERIR_MIN*6e4)reconferir(s.codigo)});
 function reconferir(codigo){
   chamar(codigo).then(function(r){
     var s=ler();
