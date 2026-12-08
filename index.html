@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de Preço Varejo</title>
+<meta name="claude:search" content="Calculadora de precificação para lojas de varejo no Brasil, pelo método do markup divisor. A lojista configura regime tributário (MEI, Simples Nacional, Lucro Presumido, Lucro Real) ou lança os números reais de vários meses (mensal, trimestral, semestral, anual) para tirar a média de custo fixo, imposto e taxa de cartão, e na hora da compra digita o preço do fornecedor para ver o preço de venda sugerido numa etiqueta, o lucro por peça, o preço máximo de compra e o desconto máximo. Parece uma etiqueta de roupa com a conta aberta abaixo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool for a shop owner at the supplier's counter
+   IDEA the hang tag on a garment, with the receipt of where each real goes underneath
+   PICTURE a large price tag with the suggested price, plus a stacked bar splitting the price into cost, tax, fees, fixed cost and profit
+   COLOUR white ground, deep plum band, hot coral price, pale pink panels; night plum-black
+   TYPE Archivo 800 for figures and titles, Archivo 400 for text
+   LAYOUT laptop: inputs left, tag and breakdown sticky right; phone: title, tag, inputs, slim sticky price bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170c16);--ink:light-dark(#22101f,#f6eaf3);--mute:light-dark(#6d5868,#bba6b6);--plum:#4a1740;--pink:light-dark(#fdeaf0,#2a1528);--line:light-dark(#e6d3de,#41283c);--coral:light-dark(#e2304f,#ff6b84);--ok:#1f9d6b;--warn:#d98a00;--bad:#d42a3c;--field:light-dark(#ffffff,#1f121d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--plum);color:#fff;padding:20px max(4vw,16px) 0}
+.top h1{font-weight:800;font-size:clamp(28px,4.5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 4px;text-wrap:balance}
+.top p{margin:0 0 14px;color:#ecd3e5;max-width:64ch}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:600;min-height:44px}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+nav a:focus-visible{outline:3px solid #ffb3c1}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 96px}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;align-items:start}
+.side{position:sticky;top:12px}
+h2{font-size:22px;line-height:1.15;margin:0 0 12px}
+h3{font-size:17px;margin:22px 0 8px}
+.panel{background:var(--pink);border-radius:14px;padding:16px;margin-bottom:16px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px}
+label{display:block;font-weight:600;font-size:15px}
+.hint{display:block;font-weight:400;font-size:13px;color:var(--mute);margin-top:2px}
+.in{display:flex;align-items:center;margin-top:4px;border:1.5px solid var(--line);border-radius:10px;background:var(--field)}
+.in:focus-within{border-color:var(--coral);box-shadow:0 0 0 3px color-mix(in srgb,var(--coral) 25%,transparent)}
+.in span{padding:0 10px;color:var(--mute);white-space:nowrap;font-size:15px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:transparent;border:0;padding:10px;min-height:44px;width:100%;outline:none}
+select{border:1.5px solid var(--line);border-radius:10px;background:var(--field);margin-top:4px}
+select:focus-visible{outline:3px solid color-mix(in srgb,var(--coral) 40%,transparent)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--coral)}
+button{font:inherit;font-weight:600;font-size:15px;border-radius:10px;border:1.5px solid var(--plum);background:var(--plum);color:#fff;padding:10px 16px;min-height:44px;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:hover{filter:brightness(1.12)}button:focus-visible{outline:3px solid var(--coral)}
+.tagwrap{display:flex;justify-content:center;padding:8px 0 4px}
+.tag{position:relative;width:min(100%,360px);background:#fff;color:#22101f;border:2px solid #22101f;border-radius:60px 60px 16px 16px;padding:54px 22px 20px;text-align:center;box-shadow:inset 0 -6px 0 #f3e6ee}
+.tag::before{content:"";position:absolute;top:22px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--plum);box-shadow:0 0 0 4px #e9d6e2}
+.tag .nm{font-weight:600;font-size:15px;color:#6d5868;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag .pr{font-weight:800;font-size:clamp(46px,9vw,72px);line-height:1;letter-spacing:-.03em;color:#e2304f;margin:8px 0;white-space:nowrap}
+.tag .pr small{font-size:.4em;vertical-align:.9em;margin-right:4px}
+.tag .sub{font-size:14px;color:#4a3346}
+.light{display:inline-flex;align-items:center;gap:8px;font-weight:600;padding:6px 12px;border-radius:99px;margin-top:10px;font-size:14px}
+.light i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.g{background:#dff4ea;color:#0d5c3d}.g i{background:var(--ok)}
+.y{background:#fff1cc;color:#6b4500}.y i{background:var(--warn)}
+.r{background:#fde0e3;color:#8a1020}.r i{background:var(--bad)}
+.bar{display:flex;height:34px;border-radius:8px;overflow:hidden;margin:16px 0 8px}
+.bar div{height:100%;transition:width .35s}
+@media(prefers-reduced-motion:reduce){.bar div{transition:none}}
+.legend{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 10px;font-size:15px;align-items:center}
+.legend b{width:12px;height:12px;border-radius:3px;display:inline-block}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin:16px 0}
+.big div{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.big strong{display:block;font-size:24px;font-weight:800;white-space:nowrap}
+.big span{font-size:13px;color:var(--mute)}
+.alert{border-left:4px solid var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--bg));padding:10px 12px;border-radius:0 10px 10px 0;margin:10px 0;font-size:15px}
+.alert.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--bg))}
+.conf{display:inline-block;font-size:12px;font-weight:600;background:#fff1cc;color:#6b4500;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td input{min-width:5em;padding:6px;min-height:40px;border:1.5px solid var(--line);border-radius:8px;background:var(--field)}
+.scroll{overflow-x:auto}
+td:first-child input{min-width:10em}
+.del{background:transparent;border:0;color:var(--mute);padding:6px 10px}
+.small{font-size:13px;color:var(--mute)}
+.mbar{display:none}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}
+.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--plum);color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));justify-content:space-between;gap:12px;font-weight:600;z-index:5}
+.mbar strong{font-size:22px;color:#ffb3c1}}
+@media(max-width:600px){.big div:last-child:nth-child(odd){grid-column:1/-1}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<header class="top">
+<h1>Calculadora de preço de venda</h1>
+<p>Digite o preço do fornecedor e veja na hora por quanto vender, quanto sobra de lucro e até quanto vale pagar.</p>
+<nav><a href="#produto" data-v="produto">Produto</a><a href="#loja" data-v="loja">Minha loja</a><a href="#aliquotas" data-v="aliquotas">Impostos</a></nav>
+</header>
+<main>
+<section class="view" id="v-produto">
+<div class="grid">
+<div id="pform"></div>
+<div class="side" id="result"></div>
+</div>
+</section>
+<section class="view" id="v-loja"><div id="lform"></div></section>
+<section class="view" id="v-aliquotas"><div id="aform"></div></section>
+</main>
+<div class="mbar" id="mbar"></div>
+<script>
+{
+const MES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const mLabel=k=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return MES[d.getMonth()]+'/'+d.getFullYear()};
+const DEF_CFG={fonte:'real',perTipo:'3',periodo:3,meses:[[3,48000,12500,3451.2,1680],[2,50000,12500,3595,1750],[1,52000,12500,3738.8,1820]].map(([k,fat,fixo,imp,taxa])=>({m:mLabel(k),fat,fixo,imp,taxa})),regime:'simples',rbt12:600000,fatMes:'',icms:18,credIcms:0,irReal:24,outros:0,manualI:0,
+fixos:[{n:'Aluguel',v:4500},{n:'Salários e encargos',v:4000},{n:'Pró-labore',v:2500},{n:'Luz e água',v:450},{n:'Internet e telefone',v:200},{n:'Contador',v:550},{n:'Sistema e aluguel da maquininha',v:300}],
+pag:[{n:'Pix e dinheiro',s:30,t:0},{n:'Débito',s:20,t:1.6},{n:'Crédito à vista',s:25,t:2.7},{n:'Crédito parcelado',s:25,t:10}],
+comissao:3,perdas:2,liqLote:20,liqDesc:30,lucro:10,arred:'90',embal:0.8,
+canais:[{n:'Loja física',p:0,fx:0,env:0,loja:true},{n:'Instagram / WhatsApp',p:0,fx:0,env:0,loja:true},{n:'Shopee',p:20,fx:4,env:0,loja:false},{n:'Mercado Livre clássico',p:13,fx:0,env:0,loja:false}]};
+const DEF_TAB={simples:[[180000,4,0,34],[360000,7.3,5940,34],[720000,9.5,13860,33.5],[1800000,10.7,22500,33.5],[3600000,14.3,87300,33.5],[4800000,19,378000,0]],
+meiDas:82.05,meiLim:81000,pis:.65,cof:3,irpj:1.2,csll:1.08,pisR:1.65,cofR:7.6};
+const DEF_PROD={nome:'Toalha de banho',forn:28,qtd:50,frete:150,nota:0,embal:'',desc:0,canal:0,conc:59.9,meu:'',st:false,liq:false};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v?Object.assign(clone(d),v):clone(d)}catch(e){return clone(d)}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let cfg=load('pv-cfg',DEF_CFG),tab=load('pv-tab',DEF_TAB),prod=load('pv-prod',DEF_PROD),hist=[];
+try{hist=JSON.parse(localStorage.getItem('pv-hist'))||[]}catch(e){}
+const S={cfg,tab,prod};
+const num=v=>{if(typeof v==='number')return v;v=String(v??'').trim();if(!v)return 0;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');const n=parseFloat(v);return isFinite(n)?n:0};
+const R=n=>(n<0?'−':'')+'R$ '+Math.abs(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const P=(n,d=1)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const show=v=>v===''||v==null?'':String(v).replace('.',',');
+const get=(path)=>path.split('.').reduce((o,k)=>o?.[k],S);
+const conf='<span class="conf">conferir</span>';
+const fld=(lab,path,unit,hint,pre)=>`<label for="f-${path}">${lab}${hint?`<span class="hint">${hint}</span>`:''}<div class="in">${pre?`<span>${pre}</span>`:''}<input id="f-${path}" data-k="${path}" inputmode="decimal" value="${esc(show(get(path)))}">${unit?`<span>${unit}</span>`:''}</div></label>`;
+const txt=(lab,path)=>`<label for="f-${path}">${lab}<div class="in"><input id="f-${path}" data-k="${path}" data-t="s" value="${esc(get(path))}"></div></label>`;
+const chk=(lab,path,hint)=>`<label class="chk"><input type="checkbox" id="f-${path}" data-k="${path}" data-t="b" ${get(path)?'checked':''}>${lab}</label>${hint?`<span class="hint">${hint}</span>`:''}`;
+const REG={mei:'MEI',simples:'Simples Nacional',presumido:'Lucro Presumido',real:'Lucro Real',manual:'Outro / informar alíquota'};
+
+function ensureMeses(){cfg.periodo=Math.min(36,Math.max(1,Math.round(num(cfg.periodo))||1));while(cfg.meses.length<cfg.periodo)cfg.meses.unshift({m:mLabel(cfg.meses.length+1),fat:'',fixo:'',imp:'',taxa:''})}
+ensureMeses();
+function real(){const rows=cfg.meses.slice(-cfg.periodo).filter(r=>num(r.fat)>0),t={n:rows.length,fat:0,fixo:0,imp:0,taxa:0};rows.forEach(r=>{t.fat+=num(r.fat);t.fixo+=num(r.fixo);t.imp+=num(r.imp);t.taxa+=num(r.taxa)});
+  t.F=t.fat?t.fixo/t.fat*100:0;t.I=t.fat?t.imp/t.fat*100:0;t.card=t.fat?t.taxa/t.fat*100:0;t.fm=t.n?t.fat/t.n:0;t.on=cfg.fonte==='real'&&t.n>0;return t}
+const PER={'1':'Mensal (1 mês)','3':'Trimestral (3 meses)','6':'Semestral (6 meses)','12':'Anual (12 meses)','x':'Outro número de meses'};
+function fatMes(){const r=real();return r.on?r.fm:num(cfg.fatMes)||num(cfg.rbt12)/12}
+function faixa(r){const t=tab.simples;for(let i=0;i<t.length;i++)if(r<=num(t[i][0]))return i;return t.length-1}
+function imposto(st,est){
+  const r=num(cfg.rbt12),out={I:0,txt:'',warn:[],credPct:0,ir:0};
+  if(cfg.regime==='mei'){const f=fatMes();out.I=f>0?num(tab.meiDas)/f*100:0;out.txt=`DAS fixo ${R(num(tab.meiDas))} ÷ faturamento do mês ${R(f)}`;
+    if(r>num(tab.meiLim))out.warn.push(`Faturamento de 12 meses acima do limite do MEI (${R(num(tab.meiLim))}). A loja precisa migrar para o Simples.`);
+    else if(r>num(tab.meiLim)*.85)out.warn.push('Faturamento perto do teto do MEI. Planeje a migração para o Simples.');}
+  else if(cfg.regime==='simples'){const i=faixa(r),[,a,d,ic]=tab.simples[i].map(num);let ef=r>0?(r*a/100-d)/r*100:num(tab.simples[0][1]);
+    out.txt=`Anexo I, ${i+1}ª faixa: (${R(r)} × ${P(a,2)} − ${R(d)}) ÷ ${R(r)} = ${P(ef,2)}`;
+    if(st&&ic>0){ef=ef*(1-ic/100);out.txt+=`, menos a parte do ICMS (${P(ic)}) por ser produto com ST = ${P(ef,2)}`}
+    out.I=ef;if(r>num(tab.simples[tab.simples.length-1][0]))out.warn.push('Faturamento acima do teto do Simples Nacional. Fale com o contador sobre a mudança de regime.');
+    if(i===5)out.warn.push('Na 6ª faixa o ICMS é recolhido fora do DAS. Some o ICMS em "Outros tributos".');}
+  else if(cfg.regime==='presumido'){const fed=num(tab.pis)+num(tab.cof)+num(tab.irpj)+num(tab.csll);out.I=fed+num(cfg.icms);out.credPct=num(cfg.credIcms);
+    out.txt=`PIS ${P(num(tab.pis),2)} + Cofins ${P(num(tab.cof),2)} + IRPJ ${P(num(tab.irpj),2)} + CSLL ${P(num(tab.csll),2)} + ICMS ${P(num(cfg.icms))}`;}
+  else if(cfg.regime==='real'){out.I=num(tab.pisR)+num(tab.cofR)+num(cfg.icms);out.credPct=num(tab.pisR)+num(tab.cofR)+num(cfg.credIcms);out.ir=num(cfg.irReal);
+    out.txt=`PIS ${P(num(tab.pisR),2)} + Cofins ${P(num(tab.cofR),2)} + ICMS ${P(num(cfg.icms))}, com crédito de ${P(out.credPct,2)} sobre a compra; IRPJ e CSLL (${P(out.ir,0)}) saem do lucro`;}
+  else {out.I=num(cfg.manualI);out.txt='Alíquota informada pela loja';}
+  const rl=real();if(rl.on&&!est){out.I=rl.I;out.credPct=0;out.txt=`média real de ${rl.n} ${rl.n>1?'meses':'mês'}: ${R(rl.imp)} de impostos ÷ ${R(rl.fat)} de faturamento`;
+    if(cfg.regime==='simples'&&st){const ic=num(tab.simples[faixa(r)][3]);out.I*=1-ic/100;out.txt+=`, menos a parte do ICMS (${P(ic)}) por ser produto com ST`}}
+  if(num(cfg.outros)){out.I+=num(cfg.outros);out.txt+=` + outros ${P(num(cfg.outros),2)}`}
+  return out;
+}
+function cartao(){let s=0,t=0;cfg.pag.forEach(p=>{s+=num(p.s);t+=num(p.s)*num(p.t)});return{avg:s?t/s:0,sum:s}}
+function arred(p){const m=cfg.arred;if(m==='90')return Math.ceil(p-.9+1e-9)+.9;if(m==='99')return Math.ceil(p-.99+1e-9)+.99;if(m==='int')return Math.ceil(p-1e-9);if(m==='5')return Math.ceil(p/5-1e-9)*5-.1;return Math.round(p*100)/100}
+function calc(){
+  const ch=cfg.canais[num(prod.canal)]||cfg.canais[0]||{n:'Loja',p:0,fx:0,env:0,loja:true};
+  const tx=imposto(prod.st),forn=num(prod.forn),qtd=Math.max(1,num(prod.qtd)),desc=num(prod.desc);
+  const fornL=forn*(1-desc/100),cred=fornL*tx.credPct/100,frete=num(prod.frete)/qtd,nota=num(prod.nota)/qtd;
+  const emb=prod.embal===''?num(cfg.embal):num(prod.embal),fx=num(ch.fx)+num(ch.env);
+  const C=fornL-cred+frete+nota+emb+fx,extras=C-fornL+cred;
+  const rl=real(),card=ch.loja?(rl.on?rl.card:cartao().avg):0,com=ch.loja?num(cfg.comissao):0,liq=prod.liq?num(cfg.liqLote)*num(cfg.liqDesc)/100:0;
+  const V=card+com+num(cfg.perdas)+liq+num(ch.p),fm=fatMes(),fixos=rl.on?rl.fixo/rl.n:cfg.fixos.reduce((a,f)=>a+num(f.v),0),F=rl.on?rl.F:fm>0?fixos/fm*100:0;
+  const I=tx.I,L=num(cfg.lucro),Lg=tx.ir?L/(1-tx.ir/100):L,Sum=I+V+F+Lg;
+  const o={rl,ch,tx,forn,fornL,cred,frete,nota,emb,fx,C,extras,card,com,liq,V,F,fixos,fm,I,L,Lg,Sum,qtd};
+  if(Sum>=100||forn<=0){o.err=forn<=0?'Digite o preço do fornecedor.':`Os percentuais somam ${P(Sum)}: não existe preço que cubra tudo. Reduza o lucro desejado ou os custos.`;return o}
+  o.Pcalc=C/(1-Sum/100);o.Psug=arred(o.Pcalc);o.P=num(prod.meu)||o.Psug;o.markup=1/(1-Sum/100);
+  const an=p=>{const imp=p*I/100,v=p*V/100,f=p*F/100,luc=p-C-imp-v-f,after=luc>0?luc*(1-tx.ir/100):luc,pct=after/p*100;return{p,imp,v,f,luc,after,pct,mc:p-C-imp-v,light:pct>=L-.05?'g':after>0?'y':'r'}};
+  o.a=an(o.P);o.Pmin=C/(1-(I+V+F)/100);o.Ppiso=C/(1-(I+V)/100);o.dmax=1-o.Pmin/o.P;o.dpiso=1-o.Ppiso/o.P;
+  const conc=num(prod.conc);if(conc>0){o.c=an(conc);const Cmax=conc*(1-Sum/100);o.fornMax=(Cmax-extras)/((1-desc/100)*(1-tx.credPct/100))}
+  return o;
+}
+const LIGHT={g:'Lucro igual ou acima do desejado',y:'Lucro positivo, mas abaixo do desejado',r:'Prejuízo'};
+function renderResult(){
+  const o=calc(),el=document.getElementById('result'),mb=document.getElementById('mbar');
+  if(o.err){el.innerHTML=`<div class="tagwrap"><div class="tag"><div class="nm">${esc(prod.nome)||'Produto'}</div><div class="pr" style="font-size:40px">—</div></div></div><div class="alert bad">${o.err}</div>`;mb.innerHTML=`<span>${o.err}</span>`;return}
+  const a=o.a,segs=[['Custo da peça',o.C,'#4a1740'],['Impostos',a.imp,'#e2304f'],['Cartão, taxas e perdas',a.v,'#f2a03d'],['Custo fixo da loja',a.f,'#8f7fb0'],[a.after<a.luc?'Lucro (antes do IR)':'Lucro',a.luc,'#1f9d6b']];
+  const own=!!num(prod.meu);
+  el.innerHTML=`<div class="tagwrap"><div class="tag"><div class="nm">${esc(prod.nome)||'Produto'}</div>
+  <div class="pr"><small>R$</small>${o.P.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+  <div class="sub">${own?`Seu preço. Sugerido: ${R(o.Psug)}`:`Preço sugerido · markup ${o.markup.toLocaleString('pt-BR',{maximumFractionDigits:2})}`}</div>
+  <div class="light ${a.light}"><i></i>${LIGHT[a.light]}</div></div></div>
+  <div class="big"><div><span>Lucro por peça</span><strong>${R(a.after)}</strong><span>${P(a.pct)} do preço${o.tx.ir?' após IR/CSLL':''}</span></div>
+  <div><span>Lucro no lote de ${o.qtd}</span><strong>${R(a.after*o.qtd)}</strong><span>se vender tudo a esse preço</span></div>
+  <div><span>Margem de contribuição</span><strong>${R(a.mc)}</strong><span>${P(a.mc/o.P*100)}: paga o fixo e o lucro</span></div></div>
+  <h3>Para onde vai cada real do preço</h3>
+  <div class="bar" role="img" aria-label="Divisão do preço">${segs.map(s=>`<div style="width:${Math.max(0,s[1]/o.P*100)}%;background:${s[2]}"></div>`).join('')}</div>
+  <div class="legend">${segs.map(s=>`<b style="background:${s[2]}"></b><span>${s[0]}</span><span class="num">${R(s[1])}</span><span class="num">${P(s[1]/o.P*100)}</span>`).join('')}</div>
+  <h3>Na hora de negociar</h3>
+  <div class="big">
+  <div><span>Desconto máximo sem prejuízo</span><strong>${P(Math.max(0,o.dmax*100))}</strong><span>preço mínimo ${R(o.Pmin)}, ainda paga o fixo</span></div>
+  <div><span>Piso de queima de estoque</span><strong>${R(o.Ppiso)}</strong><span>${P(Math.max(0,o.dpiso*100))} de desconto; abaixo disso a venda tira dinheiro do caixa</span></div>
+  ${o.c?`<div><span>Máximo a pagar ao fornecedor</span><strong>${R(Math.max(0,o.fornMax))}</strong><span>para vender a ${R(o.c.p)} com ${P(o.L,0)} de lucro</span></div>
+  <div><span>Vendendo ao preço do concorrente</span><strong>${R(o.c.after)}</strong><span class="light ${o.c.light}" style="margin-top:4px"><i></i>${P(o.c.pct)} de lucro</span></div>`:''}
+  </div>
+  <details><summary style="cursor:pointer;font-weight:600;min-height:44px;padding-top:10px">Ver a conta completa</summary>
+  <div class="scroll"><table><tbody>
+  <tr><td>Preço do fornecedor${num(prod.desc)?` com ${P(num(prod.desc),1)} de desconto`:''}</td><td class="num">${R(o.fornL)}</td></tr>
+  ${o.cred?`<tr><td>Crédito de impostos na compra</td><td class="num">${R(-o.cred)}</td></tr>`:''}
+  <tr><td>Frete da compra por peça</td><td class="num">${R(o.frete)}</td></tr>
+  ${o.nota?`<tr><td>IPI / ICMS-ST / DIFAL por peça</td><td class="num">${R(o.nota)}</td></tr>`:''}
+  <tr><td>Embalagem e etiqueta</td><td class="num">${R(o.emb)}</td></tr>
+  ${o.fx?`<tr><td>Tarifa fixa e frete de envio (${esc(o.ch.n)})</td><td class="num">${R(o.fx)}</td></tr>`:''}
+  <tr><th>Custo real por peça (C)</th><th class="num">${R(o.C)}</th></tr>
+  <tr><td>Impostos (I): ${o.tx.txt}</td><td class="num">${P(o.I,2)}</td></tr>
+  <tr><td>Cartão (${o.rl.on?`média real de ${o.rl.n} meses`:'média do mix'})${o.ch.loja?'':': não se aplica no marketplace'}</td><td class="num">${P(o.card,2)}</td></tr>
+  ${o.com?`<tr><td>Comissão</td><td class="num">${P(o.com,2)}</td></tr>`:''}
+  <tr><td>Perdas, trocas e furtos</td><td class="num">${P(num(cfg.perdas),2)}</td></tr>
+  ${o.liq?`<tr><td>Provisão de liquidação (${P(num(cfg.liqLote),0)} do lote × ${P(num(cfg.liqDesc),0)} de desconto)</td><td class="num">${P(o.liq,2)}</td></tr>`:''}
+  ${num(o.ch.p)?`<tr><td>Comissão do canal ${esc(o.ch.n)}</td><td class="num">${P(num(o.ch.p),2)}</td></tr>`:''}
+  <tr><td>Custo fixo (F): ${o.rl.on?`média real de ${o.rl.n} meses, ${R(o.rl.fixo)} ÷ ${R(o.rl.fat)}`:`${R(o.fixos)} ÷ ${R(o.fm)}`}</td><td class="num">${P(o.F,2)}</td></tr>
+  <tr><td>Lucro desejado (L)${o.tx.ir?`, já somando IR/CSLL: ${P(o.L,1)} ÷ (1 − ${P(o.tx.ir,0)})`:''}</td><td class="num">${P(o.Lg,2)}</td></tr>
+  <tr><th>Soma dos percentuais</th><th class="num">${P(o.Sum,2)}</th></tr>
+  <tr><td>Preço = ${R(o.C)} ÷ (1 − ${P(o.Sum,2)})</td><td class="num">${R(o.Pcalc)}</td></tr>
+  <tr><th>Preço sugerido arredondado</th><th class="num">${R(o.Psug)}</th></tr>
+  </tbody></table></div></details>
+  ${o.tx.warn.map(w=>`<div class="alert">${w}</div>`).join('')}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button id="b-save">Guardar no histórico</button><button class="ghost" id="b-copy">Copiar resumo</button><span class="small" id="msg" role="status"></span></div>`;
+  mb.innerHTML=`<span>${esc(prod.nome)||'Produto'}<br><span class="small" style="color:#ecd3e5">lucro ${R(a.after)} por peça</span></span><strong>${R(o.P)}</strong>`;
+  document.getElementById('b-save').onclick=()=>{hist.unshift({p:clone(prod),preco:o.P,lucro:a.after,d:new Date().toLocaleDateString('pt-BR')});hist=hist.slice(0,50);save('pv-hist',hist);renderHist();document.getElementById('msg').textContent='Guardado.'};
+  document.getElementById('b-copy').onclick=()=>{const t=`${prod.nome||'Produto'}\nCusto por peça: ${R(o.C)}\nPreço: ${R(o.P)}\nLucro por peça: ${R(a.after)} (${P(a.pct)})\nDesconto máximo: ${P(Math.max(0,o.dmax*100))}\nPiso de queima: ${R(o.Ppiso)}${o.c?`\nMáximo a pagar ao fornecedor: ${R(o.fornMax)}`:''}`;
+    navigator.clipboard.writeText(t).then(()=>document.getElementById('msg').textContent='Copiado.',()=>document.getElementById('msg').textContent='Não foi possível copiar aqui.')};
+}
+function renderHist(){const h=document.getElementById('hist');if(!h)return;
+  h.innerHTML=hist.length?`<div class="scroll"><table><thead><tr><th>Produto</th><th>Data</th><th class="num">Preço</th><th class="num">Lucro</th><th></th></tr></thead><tbody>${hist.map((x,i)=>`<tr><td><button class="ghost" data-open="${i}" style="padding:6px 10px">${esc(x.p.nome)||'Produto'}</button></td><td>${esc(x.d)}</td><td class="num">${R(num(x.preco))}</td><td class="num">${R(num(x.lucro))}</td><td><button class="del" data-hdel="${i}" aria-label="Apagar">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="small">Nenhum produto guardado ainda.</p>'}
+function renderProd(){
+  document.getElementById('pform').innerHTML=`<h2>O que você está comprando?</h2>
+  <div class="panel">${txt('Nome do produto','prod.nome')}<div class="row" style="margin-top:12px">
+  ${fld('Preço do fornecedor','prod.forn','','por peça','R$')}${fld('Quantidade de peças','prod.qtd','peças','da nota ou do lote')}
+  ${fld('Frete total da compra','prod.frete','','o app divide pelas peças','R$')}${fld('IPI, ICMS-ST ou DIFAL da nota','prod.nota','','total da nota, se houver','R$')}</div></div>
+  <div class="panel"><label for="f-prod.canal">Onde vai vender<select id="f-prod.canal" data-k="prod.canal">${cfg.canais.map((c,i)=>`<option value="${i}" ${num(prod.canal)===i?'selected':''}>${esc(c.n)}</option>`).join('')}</select></label>
+  <div class="row" style="margin-top:12px">${fld('Preço do concorrente','prod.conc','','opcional: ativa a comparação','R$')}${fld('Seu preço de venda','prod.meu','','opcional: para testar outro preço','R$')}</div>
+  ${chk('Peça de coleção que costuma ir para liquidação','prod.liq',`Soma ${P(num(cfg.liqLote)*num(cfg.liqDesc)/100)} ao preço para cobrir a promoção de fim de estação.`)}
+  ${cfg.regime==='simples'?chk('Produto com ICMS-ST (substituição tributária)','prod.st','O fornecedor já recolheu o ICMS; a parte do ICMS sai do DAS. Lance o valor da ST no campo da nota.'):''}</div>
+  <details class="panel"><summary style="cursor:pointer;font-weight:600;min-height:32px">Mais detalhes da compra</summary><div class="row" style="margin-top:10px">
+  ${fld('Desconto do fornecedor','prod.desc','%','por pagar à vista')}${fld('Embalagem e etiqueta','prod.embal','',`vazio usa o padrão da loja (${R(num(cfg.embal))})`,'R$')}</div></details>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="b-new">Novo produto</button></div>
+  <h3>Histórico</h3><div id="hist"></div>
+  <p class="small">Os números que vêm preenchidos são um exemplo: uma loja no Simples com faturamento de R$ 600 mil por ano. Ajuste em Minha loja.</p>`;
+  renderHist();
+  document.getElementById('b-new').onclick=()=>{Object.assign(prod,clone(DEF_PROD),{nome:'',forn:'',qtd:1,frete:0,conc:''});save('pv-prod',prod);renderProd();renderResult()};
+}
+function renderLoja(){
+  const rl=real(),tx=imposto(false,true),c=cartao(),fx=cfg.fixos.reduce((a,f)=>a+num(f.v),0),fm=fatMes(),F=fm?fx/fm*100:0,Fu=rl.on?rl.F:F,fxu=rl.on?rl.fixo/rl.n:fx,pe=(Fu+num(cfg.lucro))>0?fxu/((Fu+num(cfg.lucro))/100):0;
+  document.getElementById('lform').innerHTML=`<h2>Minha loja</h2><p class="small">Preencha uma vez e revise todo mês. Tudo fica salvo neste aparelho.</p>
+  <div class="panel"><h3 style="margin-top:0">Regime tributário</h3><div class="row">
+  <label for="f-cfg.regime">Como a empresa paga impostos<select id="f-cfg.regime" data-k="cfg.regime">${Object.entries(REG).map(([k,v])=>`<option value="${k}" ${cfg.regime===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  ${fld('Faturamento dos últimos 12 meses','cfg.rbt12','','vendas brutas somadas','R$')}
+  ${fld('Faturamento médio do mês','cfg.fatMes','',`vazio usa 12 meses ÷ 12 (${R(num(cfg.rbt12)/12)})`,'R$')}
+  ${cfg.regime==='presumido'||cfg.regime==='real'?fld('ICMS nas vendas','cfg.icms','%','alíquota interna do seu estado')+fld('Crédito de ICMS nas compras','cfg.credIcms','%','média sobre o preço do fornecedor'):''}
+  ${cfg.regime==='real'?fld('IRPJ + CSLL sobre o lucro','cfg.irReal','%','15% + 9%; 34% com adicional do IR'):''}
+  ${cfg.regime==='manual'?fld('Alíquota sobre a venda','cfg.manualI','%','informada pelo contador'):''}
+  ${fld('Outros tributos sobre a venda','cfg.outros','%','ex.: CBS/IBS por fora a partir de 2027')}</div>
+  <div class="alert">${rl.on?'Estimativa pelo regime (a calculadora usa a média real abaixo)':'Imposto calculado'}: <strong>${P(tx.I,2)}</strong> do preço. ${tx.txt}. ${conf}${cfg.regime==='presumido'||cfg.regime==='real'?' Valores aproximados: confirme com o contador.':''}</div>${tx.warn.map(w=>`<div class="alert bad">${w}</div>`).join('')}</div>
+
+  <div class="panel"><h3 style="margin-top:0">De onde vêm os percentuais</h3><div class="row">
+  <label for="f-cfg.fonte">Base de cálculo<select id="f-cfg.fonte" data-k="cfg.fonte"><option value="real" ${cfg.fonte==='real'?'selected':''}>Média dos meses reais da loja</option><option value="config" ${cfg.fonte!=='real'?'selected':''}>Estimativa pelo regime e pelas listas abaixo</option></select></label>
+  ${cfg.fonte==='real'?`<label for="f-cfg.perTipo">Período da média<select id="f-cfg.perTipo" data-k="cfg.perTipo">${Object.entries(PER).map(([k,v])=>`<option value="${k}" ${cfg.perTipo===k?'selected':''}>${v}</option>`).join('')}</select></label>${cfg.perTipo==='x'?fld('Quantos meses','cfg.periodo','meses','de 1 a 36'):''}`:''}</div>
+  ${cfg.fonte==='real'?`<p class="small">Lance os números de cada mês, tirados do caixa, do extrato da maquininha e das guias de imposto. O app soma tudo e divide pelo faturamento do período, então meses mais fortes pesam mais. Mês sem faturamento fica fora da conta.</p>
+  <div class="scroll"><table><thead><tr><th>Mês</th><th class="num">Faturamento R$</th><th class="num">Custos fixos R$</th><th class="num">Impostos pagos R$</th><th class="num">Taxas da maquininha R$</th></tr></thead><tbody>
+  ${cfg.meses.slice(-cfg.periodo).map((r,j)=>{const i=cfg.meses.length-cfg.periodo+j;return `<tr><td><input id="f-cfg.meses.${i}.m" data-k="cfg.meses.${i}.m" data-t="s" value="${esc(r.m)}" aria-label="Mês" style="min-width:7em"></td>${['fat','fixo','imp','taxa'].map(c=>`<td><input id="f-cfg.meses.${i}.${c}" data-k="cfg.meses.${i}.${c}" inputmode="decimal" value="${esc(show(r[c]))}" style="text-align:right" aria-label="${c}"></td>`).join('')}</tr>`}).join('')}
+  <tr><th>Total</th><th class="num">${R(rl.fat)}</th><th class="num">${R(rl.fixo)}</th><th class="num">${R(rl.imp)}</th><th class="num">${R(rl.taxa)}</th></tr>
+  <tr><th>% do faturamento</th><th></th><th class="num">${P(rl.F,2)}</th><th class="num">${P(rl.I,2)}</th><th class="num">${P(rl.card,2)}</th></tr></tbody></table></div>
+  ${rl.n?`<div class="alert">Valendo na calculadora: custo fixo <strong>${P(rl.F,2)}</strong>, impostos <strong>${P(rl.I,2)}</strong> e maquininha <strong>${P(rl.card,2)}</strong>, média de ${rl.n} ${rl.n>1?'meses':'mês'} (faturamento médio ${R(rl.fm)}). Comissão, perdas e lucro vêm dos campos abaixo.${rl.n<cfg.periodo?` Faltam ${cfg.periodo-rl.n} meses com faturamento.`:''}</div>`:'<div class="alert bad">Preencha o faturamento de pelo menos um mês. Enquanto isso, o app usa a estimativa pelo regime.</div>'}
+  <p class="small">Impostos pagos: DAS, ou ICMS + PIS + Cofins + IRPJ/CSLL do mês. No Lucro Real, lance só os tributos sobre a venda, já descontados os créditos; o IR e a CSLL sobre o lucro continuam vindo do campo do regime.</p>`:''}</div>
+  <div class="panel"><h3 style="margin-top:0">Custos fixos do mês ${rl.on?'<span class="conf">não usado: valendo a média real dos meses</span>':''}</h3><div class="scroll"><table><thead><tr><th>Gasto</th><th class="num">R$ por mês</th><th></th></tr></thead><tbody>
+  ${cfg.fixos.map((f,i)=>`<tr><td><input id="f-cfg.fixos.${i}.n" data-k="cfg.fixos.${i}.n" data-t="s" value="${esc(f.n)}" aria-label="Nome do gasto"></td><td><input id="f-cfg.fixos.${i}.v" data-k="cfg.fixos.${i}.v" inputmode="decimal" value="${esc(show(f.v))}" style="text-align:right" aria-label="Valor"></td><td><button class="del" data-del="fixos.${i}" aria-label="Apagar">✕</button></td></tr>`).join('')}
+  <tr><th>Total</th><th class="num">${R(fx)}</th><th></th></tr></tbody></table></div>
+  <button class="ghost" data-add="fixos" style="margin-top:8px">Adicionar gasto</button>
+  ${rl.on?'':`<p>Custo fixo = ${R(fx)} ÷ ${R(fm)} = <strong>${P(F,2)}</strong> do preço.`}${rl.on?'<p>':''}${cfg.regime==='mei'?' Não inclua o DAS aqui: ele já entra como imposto.':''}</p>
+  <p class="small">Ponto de equilíbrio: vendendo pelo preço sugerido, cada venda deixa ${P(Fu+num(cfg.lucro))} de margem de contribuição, então a loja precisa faturar cerca de <strong>${R(pe)}</strong> por mês para não ter prejuízo.</p></div>
+  <div class="panel"><h3 style="margin-top:0">Formas de pagamento e taxas da maquininha ${rl.on?'<span class="conf">não usado: valendo a média real dos meses</span>':''}</h3><div class="scroll"><table><thead><tr><th>Forma</th><th class="num">% das vendas</th><th class="num">Taxa %</th><th></th></tr></thead><tbody>
+  ${cfg.pag.map((p,i)=>`<tr><td><input id="f-cfg.pag.${i}.n" data-k="cfg.pag.${i}.n" data-t="s" value="${esc(p.n)}" aria-label="Forma"></td><td><input id="f-cfg.pag.${i}.s" data-k="cfg.pag.${i}.s" inputmode="decimal" value="${esc(show(p.s))}" style="text-align:right" aria-label="Percentual das vendas"></td><td><input id="f-cfg.pag.${i}.t" data-k="cfg.pag.${i}.t" inputmode="decimal" value="${esc(show(p.t))}" style="text-align:right" aria-label="Taxa"></td><td><button class="del" data-del="pag.${i}" aria-label="Apagar">✕</button></td></tr>`).join('')}
+  </tbody></table></div><button class="ghost" data-add="pag" style="margin-top:8px">Adicionar forma</button>
+  <p>Taxa média de cartão: <strong>${P(c.avg,2)}</strong>.${Math.abs(c.sum-100)>.5?` <span class="conf">as vendas somam ${P(c.sum,0)}, o ideal é 100%</span>`:''}</p>
+  <p class="small">Use a taxa real do seu contrato. Referência de mercado em jun/2026: débito 1,39% a 1,86%, crédito à vista 2,29% a 2,99%, 12x 8,99% a 11,49%. ${conf}</p></div>
+  <div class="panel"><h3 style="margin-top:0">Vendas, perdas e lucro</h3><div class="row">
+  ${fld('Comissão de vendedora','cfg.comissao','%')}${fld('Perdas, trocas e furtos','cfg.perdas','%','se não souber, use 1% a 3%')}
+  ${fld('Lucro desejado','cfg.lucro','%','10% a 15% é comum em moda')}${fld('Embalagem e etiqueta padrão','cfg.embal','','por peça','R$')}
+  ${fld('Liquidação: parte do lote','cfg.liqLote','%','que costuma sair em promoção')}${fld('Liquidação: desconto médio','cfg.liqDesc','%')}
+  <label for="f-cfg.arred">Arredondar o preço para<select id="f-cfg.arred" data-k="cfg.arred">${[['90','final ,90 (ex.: 64,90)'],['99','final ,99 (ex.: 64,99)'],['int','real inteiro (ex.: 65,00)'],['5','final 4,90 ou 9,90'],['no','não arredondar']].map(([k,v])=>`<option value="${k}" ${cfg.arred===k?'selected':''}>${v}</option>`).join('')}</select></label></div></div>
+  <div class="panel"><h3 style="margin-top:0">Canais de venda</h3><div class="scroll"><table><thead><tr><th>Canal</th><th class="num">Comissão %</th><th class="num">Tarifa R$/peça</th><th class="num">Frete grátis R$/peça</th><th>Cartão e comissão da loja</th><th></th></tr></thead><tbody>
+  ${cfg.canais.map((c,i)=>`<tr><td><input id="f-cfg.canais.${i}.n" data-k="cfg.canais.${i}.n" data-t="s" value="${esc(c.n)}" aria-label="Canal"></td><td><input id="f-cfg.canais.${i}.p" data-k="cfg.canais.${i}.p" inputmode="decimal" value="${esc(show(c.p))}" style="text-align:right;width:5em" aria-label="Comissão"></td><td><input id="f-cfg.canais.${i}.fx" data-k="cfg.canais.${i}.fx" inputmode="decimal" value="${esc(show(c.fx))}" style="text-align:right;width:5em" aria-label="Tarifa fixa"></td><td><input id="f-cfg.canais.${i}.env" data-k="cfg.canais.${i}.env" inputmode="decimal" value="${esc(show(c.env))}" style="text-align:right;width:5em" aria-label="Frete"></td><td><input type="checkbox" id="f-cfg.canais.${i}.loja" data-k="cfg.canais.${i}.loja" data-t="b" ${c.loja?'checked':''} style="width:22px;height:22px;min-height:0;accent-color:var(--coral)" aria-label="Usa cartão e comissão da loja"></td><td><button class="del" data-del="canais.${i}" aria-label="Apagar">✕</button></td></tr>`).join('')}
+  </tbody></table></div><button class="ghost" data-add="canais" style="margin-top:8px">Adicionar canal</button>
+  <p class="small">Marketplace cobra a própria comissão e recebe o pagamento, por isso a taxa da maquininha não entra. Shopee: 20% + R$ 4 por item até R$ 79,99; Mercado Livre clássico: 11% a 14% conforme a categoria. ${conf}</p></div>
+  <button class="ghost" id="b-reset">Voltar aos valores de exemplo</button>`;
+  document.getElementById('b-reset').onclick=()=>{Object.keys(cfg).forEach(k=>delete cfg[k]);Object.assign(cfg,clone(DEF_CFG));save('pv-cfg',cfg);renderLoja()};
+}
+function renderTab(){
+  document.getElementById('aform').innerHTML=`<h2>Tabela de impostos</h2><div class="alert">Estes valores mudam por lei. Revise no começo de cada ano ou quando o contador avisar. Os valores abaixo valem para 2026. ${conf}</div>
+  <div class="panel"><h3 style="margin-top:0">Simples Nacional, Anexo I (comércio)</h3><div class="scroll"><table><thead><tr><th>Faixa</th><th class="num">Receita em 12 meses até (R$)</th><th class="num">Alíquota %</th><th class="num">Parcela a deduzir (R$)</th><th class="num">Parte do ICMS %</th></tr></thead><tbody>
+  ${tab.simples.map((r,i)=>`<tr><td>${i+1}ª</td>${r.map((v,j)=>`<td><input id="f-tab.simples.${i}.${j}" data-k="tab.simples.${i}.${j}" inputmode="decimal" value="${esc(show(v))}" style="text-align:right" aria-label="Faixa ${i+1} coluna ${j+1}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="small">Fonte: LC 123/2006 (tabela via Conta Azul). A coluna "parte do ICMS" é a repartição do Anexo I, usada para produtos com ICMS-ST. ${conf}</p></div>
+  <div class="panel"><h3 style="margin-top:0">MEI</h3><div class="row">${fld('DAS mensal do comércio','tab.meiDas','','5% do salário mínimo de R$ 1.621 + R$ 1 de ICMS','R$')}${fld('Limite de faturamento por ano','tab.meiLim','','','R$')}</div></div>
+  <div class="panel"><h3 style="margin-top:0">Lucro Presumido (sobre a venda)</h3><div class="row">${fld('PIS','tab.pis','%')}${fld('Cofins','tab.cof','%')}${fld('IRPJ (15% × presunção de 8%)','tab.irpj','%')}${fld('CSLL (9% × presunção de 12%)','tab.csll','%')}</div>
+  <p class="small">Sem o adicional de 10% do IRPJ, que só incide acima de R$ 20 mil de lucro presumido por mês. Aproximado. ${conf}</p></div>
+  <div class="panel"><h3 style="margin-top:0">Lucro Real (não cumulativo)</h3><div class="row">${fld('PIS','tab.pisR','%')}${fld('Cofins','tab.cofR','%')}</div>
+  <p class="small">A reforma tributária troca PIS e Cofins pela CBS em 2027 (estimada em 8,7%) e começa o IBS. Quando valer, ajuste aqui ou use "Outros tributos" em Minha loja. ${conf}</p></div>
+  <button class="ghost" id="b-rtab">Restaurar a tabela de 2026</button>`;
+  document.getElementById('b-rtab').onclick=()=>{Object.keys(tab).forEach(k=>delete tab[k]);Object.assign(tab,clone(DEF_TAB));save('pv-tab',tab);renderTab()};
+}
+const views=['produto','loja','aliquotas'];
+function route(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'produto';
+  views.forEach(x=>{document.getElementById('v-'+x).classList.toggle('on',x===v);const a=document.querySelector(`nav a[data-v=${x}]`);x===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  document.getElementById('mbar').style.visibility=v==='produto'?'visible':'hidden';
+  if(v==='produto'){renderProd();renderResult()}else if(v==='loja')renderLoja();else renderTab()}
+function setPath(path,val){const ks=path.split('.'),last=ks.pop();const o=ks.reduce((a,k)=>a[k],S);o[last]=val}
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const t=e.target.dataset.t;
+  setPath(k,t==='b'?e.target.checked:t==='s'?e.target.value:e.target.tagName==='SELECT'?(k==='prod.canal'?num(e.target.value):e.target.value):e.target.value);
+  save('pv-'+k.split('.')[0],S[k.split('.')[0]]);
+  if(k.startsWith('prod.')){if(e.target.type==='checkbox'||e.target.tagName==='SELECT')renderProd();renderResult()}});
+document.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;if(k==='cfg.perTipo'&&cfg.perTipo!=='x')cfg.periodo=+cfg.perTipo;if(k==='cfg.perTipo'||k==='cfg.periodo'){ensureMeses();save('pv-cfg',cfg)}if(k.startsWith('cfg.')||k.startsWith('tab.'))setTimeout(()=>{const id=document.activeElement?.id;route();if(id)document.getElementById(id)?.focus()},0)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del){const[l,i]=b.dataset.del.split('.');cfg[l].splice(+i,1);if(l==='canais'&&num(prod.canal)>=cfg.canais.length){prod.canal=0;save('pv-prod',prod)}save('pv-cfg',cfg);renderLoja()}
+  if(b.dataset.add){const l=b.dataset.add;cfg[l].push(l==='fixos'?{n:'Novo gasto',v:0}:l==='pag'?{n:'Nova forma',s:0,t:0}:{n:'Novo canal',p:0,fx:0,env:0,loja:true});save('pv-cfg',cfg);renderLoja()}
+  if(b.dataset.hdel){hist.splice(+b.dataset.hdel,1);save('pv-hist',hist);renderHist()}
+  if(b.dataset.open){Object.assign(prod,clone(DEF_PROD),hist[+b.dataset.open].p);save('pv-prod',prod);renderProd();renderResult();scrollTo(0,0)}});
+window.addEventListener('hashchange',route);
+window.__calc=calc;window.__S=S;
+route();
+}
+</script>
+</body>
+</html>
