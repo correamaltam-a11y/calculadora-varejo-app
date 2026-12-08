@@ -44,7 +44,6 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
   <input id="email" type="email" autocomplete="username" inputmode="email" placeholder="seu@email.com" aria-label="E-mail do dono" required>
   <input id="pass" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha">
   <button type="submit" id="l-btn">Entrar</button>
-  <button type="button" class="sec" id="l-link">Prefiro receber um link por e-mail</button>
 </form>
 <div id="app" hidden>
   <div class="card">
@@ -107,10 +106,6 @@ $('login').addEventListener('submit',function(e){e.preventDefault();var btn=$('l
      if(!j.access_token){msg('E-mail ou senha incorretos.',true);return}
      guardar({a:j.access_token,r:j.refresh_token});return listar().catch(function(x){guardar(null);msg(x.status===401?'Esta conta não é a do dono do painel.':x.message,true)})})
    .catch(function(){msg('Sem conexão com a internet.',true)}).then(function(){btn.disabled=false})});
-$('l-link').addEventListener('click',function(){var em=$('email').value.trim();if(!em){msg('Digite o e-mail primeiro.',true);return}msg('');
-  fetch(SB+'/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email:em,create_user:false})})
-   .then(function(r){if(r.ok)msg('Enviamos um link. Clique uma vez no e-mail mais novo.');else msg('Não foi possível enviar agora. Tente de novo em alguns minutos.',true)})
-   .catch(function(){msg('Sem conexão com a internet.',true)})});
 $('sair').addEventListener('click',function(){guardar(null);location.reload()});
 $('n-ok').addEventListener('click',function(){
   api({acao:'criar',nome:$('n-nome').value,max_aparelhos:$('n-max').value,valido_ate:$('n-val').value}).then(function(j){
