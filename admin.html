@@ -40,10 +40,9 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
 <header><h1>Painel · Etiqueta Certa</h1><button class="sec" id="sair" hidden>Sair</button></header>
 <main>
 <form id="login">
-  <p>Entre com o e-mail e a senha do dono do painel (a mesma conta do Dr. Agenda).</p>
-  <input id="email" type="email" autocomplete="username" inputmode="email" placeholder="seu@email.com" aria-label="E-mail do dono" required>
-  <input id="pass" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha">
-  <button type="submit" id="l-btn">Entrar</button>
+  <p>Digite a senha do painel.</p>
+  <input id="senha" type="password" autocomplete="current-password" aria-label="Senha do painel">
+  <button type="submit">Entrar</button>
 </form>
 <div id="app" hidden>
   <div class="card">
@@ -62,27 +61,13 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
 <p id="msg" role="alert"></p>
 </main>
 <script>
-var SB='https://xnpxvdwrbhfqhqdbmceh.supabase.co';
-var KEY='sb_publishable_Tg9m4zVuSeIkIEppPNNS2A_OM2QkKdG';
-var API=SB+'/functions/v1/etiqueta-painel';
+var API='https://xnpxvdwrbhfqhqdbmceh.supabase.co/functions/v1/etiqueta-admin';
 var $=function(i){return document.getElementById(i)};
+var senha=sessionStorage.getItem('ec-adm')||'';
 function msg(t,ruim){var e=$('msg');e.textContent=t||'';e.style.color=ruim?'var(--bad)':'var(--ok)'}
-function sess(){try{return JSON.parse(localStorage.getItem('ec-sess'))||null}catch(e){return null}}
-function guardar(s){if(s)localStorage.setItem('ec-sess',JSON.stringify(s));else localStorage.removeItem('ec-sess')}
-// Volta do link do e-mail: o Supabase manda o acesso no endereço depois do "#".
-(function(){var h=new URLSearchParams(location.hash.slice(1));
-  if(h.get('access_token')){guardar({a:h.get('access_token'),r:h.get('refresh_token')});history.replaceState(null,'',location.pathname)}
-  else if(h.get('error_description')){history.replaceState(null,'',location.pathname);setTimeout(function(){msg('O link não funcionou ou já venceu. Peça outro.',true)},0)}})();
-function renovar(){var s=sess();if(!s||!s.r)return Promise.reject(new Error('sem sessão'));
-  return fetch(SB+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:s.r})})
-   .then(function(r){return r.json()}).then(function(j){if(!j.access_token)throw new Error('sessão vencida');guardar({a:j.access_token,r:j.refresh_token});})}
-function chamar(corpo){var s=sess();
-  return fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+(s?s.a:'')},body:JSON.stringify(corpo)})}
 function api(corpo){
-  return chamar(corpo).then(function(r){
-    if(r.status!==401)return r;
-    return renovar().then(function(){return chamar(corpo)}).catch(function(){return r});
-  }).then(function(r){return r.json().then(function(j){if(!j.ok){var e=new Error(j.erro||'Erro');e.status=r.status;throw e}return j})});
+  return fetch(API,{method:'POST',headers:{'Content-Type':'application/json','x-admin-senha':senha},body:JSON.stringify(corpo)})
+   .then(function(r){return r.json().then(function(j){if(!j.ok)throw new Error(j.erro||'Erro');return j})});
 }
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function data(d){return d?new Date(d).toLocaleDateString('pt-BR',{timeZone:'UTC'}):''}
@@ -100,13 +85,9 @@ function listar(){
     }).join(''):'<p class="meta">Nenhum código ainda. Gere o primeiro acima.</p>';
   });
 }
-$('login').addEventListener('submit',function(e){e.preventDefault();var btn=$('l-btn');btn.disabled=true;msg('');
-  fetch(SB+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),password:$('pass').value})})
-   .then(function(r){return r.json()}).then(function(j){
-     if(!j.access_token){msg('E-mail ou senha incorretos.',true);return}
-     guardar({a:j.access_token,r:j.refresh_token});return listar().catch(function(x){guardar(null);msg(x.status===401?'Esta conta não é a do dono do painel.':x.message,true)})})
-   .catch(function(){msg('Sem conexão com a internet.',true)}).then(function(){btn.disabled=false})});
-$('sair').addEventListener('click',function(){guardar(null);location.reload()});
+$('login').addEventListener('submit',function(e){e.preventDefault();senha=$('senha').value;
+  listar().then(function(){sessionStorage.setItem('ec-adm',senha)}).catch(function(x){msg(x.message,true)})});
+$('sair').addEventListener('click',function(){sessionStorage.removeItem('ec-adm');location.reload()});
 $('n-ok').addEventListener('click',function(){
   api({acao:'criar',nome:$('n-nome').value,max_aparelhos:$('n-max').value,valido_ate:$('n-val').value}).then(function(j){
     $('novo').style.display='flex';$('novo-cod').textContent=j.codigo;$('n-nome').value='';listar()}).catch(function(x){msg(x.message,true)})});
@@ -117,7 +98,7 @@ $('lista').addEventListener('click',function(e){
   var conf={excluir:'Excluir este código para sempre?',zerar_aparelhos:'Soltar todos os aparelhos deste código?'}[a];
   if(conf&&!confirm(conf))return;
   api({acao:a,id:b.dataset.id}).then(listar).catch(function(x){msg(x.message,true)})});
-if(sess())listar().catch(function(x){if(x.status===401){guardar(null);msg('Esta conta não é a do dono do painel, ou a sessão venceu. Entre de novo.',true)}else msg(x.message,true)});
+if(senha)listar().catch(function(){sessionStorage.removeItem('ec-adm')});
 </script>
 </body>
 </html>
