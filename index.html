@@ -13,7 +13,7 @@
 <style>
 /* VOICE work: a money tool for a shop owner at the supplier's counter
    IDEA the hang tag on a garment, with the receipt of where each real goes underneath
-   PICTURE a large price tag with the suggested price, plus a stacked bar splitting the price into cost, tax, fees, fixed cost and profit
+   PICTURE a large price tag with the suggested price, plus a pie chart splitting the price into cost, tax, fees, fixed cost and profit
    COLOUR white ground, deep plum band, hot coral price, pale pink panels; night plum-black
    TYPE Archivo 800 for figures and titles, Archivo 400 for text
    LAYOUT laptop: inputs left, tag and breakdown sticky right; phone: title, tag, inputs, slim sticky price bar */
@@ -63,9 +63,8 @@ button:hover{filter:brightness(1.12)}button:focus-visible{outline:3px solid var(
 .g{background:#dff4ea;color:#0d5c3d}.g i{background:var(--ok)}
 .y{background:#fff1cc;color:#6b4500}.y i{background:var(--warn)}
 .r{background:#fde0e3;color:#8a1020}.r i{background:var(--bad)}
-.bar{display:flex;height:34px;border-radius:8px;overflow:hidden;margin:16px 0 8px}
-.bar div{height:100%;transition:width .35s}
-@media(prefers-reduced-motion:reduce){.bar div{transition:none}}
+.pie{width:min(220px,70%);aspect-ratio:1;border-radius:50%;margin:16px auto 14px;box-shadow:0 0 0 2px #0000001a}
+.pienote{margin:0 0 12px;font-size:14px;color:#a3243c;font-weight:600;text-align:center}
 .legend{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 10px;font-size:15px;align-items:center}
 .legend b{width:12px;height:12px;border-radius:3px;display:inline-block}
 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -208,6 +207,8 @@ function renderResult(){
   if(o.err){el.innerHTML=`<div class="tagwrap"><div class="tag"><div class="nm">${esc(prod.nome)||'Produto'}</div><div class="pr" style="font-size:40px">—</div></div></div><div class="alert bad">${o.err}</div>`;mb.innerHTML=`<span>${o.err}</span>`;return}
   const a=o.a,segs=[['Custo da peça',o.C,'#4a1740'],['Impostos',a.imp,'#e2304f'],['Cartão, taxas e perdas',a.v,'#f2a03d'],['Custo fixo da loja',a.f,'#8f7fb0'],[a.after<a.luc?'Lucro (antes do IR)':'Lucro',a.luc,'#1f9d6b']];
   const own=!!num(prod.meu);
+  const pos=segs.filter(s=>s[1]>0),tot=pos.reduce((t,s)=>t+s[1],0),neg=a.luc<0;let ac=0;
+  const pieBg=tot>0?`conic-gradient(${pos.map(s=>{const i=ac/tot*100;ac+=s[1];return s[2]+' '+i.toFixed(3)+'% '+(ac/tot*100).toFixed(3)+'%'}).join(',')})`:'#ddd';
   el.innerHTML=`<div class="tagwrap"><div class="tag"><div class="nm">${esc(prod.nome)||'Produto'}</div>
   <div class="pr"><small>R$</small>${o.P.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
   <div class="sub">${own?`Seu preço. Sugerido: ${R(o.Psug)}`:`Preço sugerido · markup ${o.markup.toLocaleString('pt-BR',{maximumFractionDigits:2})}`}</div>
@@ -216,7 +217,7 @@ function renderResult(){
   <div><span>Lucro no lote de ${o.qtd}</span><strong>${R(a.after*o.qtd)}</strong><span>se vender tudo a esse preço</span></div>
   <div><span>Margem de contribuição</span><strong>${R(a.mc)}</strong><span>${P(a.mc/o.P*100)}: paga o fixo e o lucro</span></div></div>
   <h3>Para onde vai cada real do preço</h3>
-  <div class="bar" role="img" aria-label="Divisão do preço">${segs.map(s=>`<div style="width:${Math.max(0,s[1]/o.P*100)}%;background:${s[2]}"></div>`).join('')}</div>
+  <div class="pie" role="img" aria-label="Divisão do preço" style="background:${pieBg}"></div>${neg?`<p class="pienote">O prejuízo de ${R(-a.luc)} por peça não aparece na pizza: os custos passam do preço.</p>`:''}
   <div class="legend">${segs.map(s=>`<b style="background:${s[2]}"></b><span>${s[0]}</span><span class="num">${R(s[1])}</span><span class="num">${P(s[1]/o.P*100)}</span>`).join('')}</div>
   <h3>Na hora de negociar</h3>
   <div class="big">
