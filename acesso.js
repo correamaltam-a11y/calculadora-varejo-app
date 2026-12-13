@@ -9,8 +9,41 @@ function gravar(o){try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}}
 function aparelhoId(){var s=ler();if(s.aparelho)return s.aparelho;
   var a=new Uint8Array(16);crypto.getRandomValues(a);var id=Array.from(a,function(x){return x.toString(16).padStart(2,'0')}).join('');
   s.aparelho=id;gravar(s);return id}
-function chamar(codigo){
-  return fetch(URL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({codigo:codigo,aparelho:aparelhoId()})}).then(function(r){return r.json()});
+// ---- Dados da loja guardados por código (mesmos dados em todos os aparelhos) ----
+var KS='ec-sync',_set=Storage.prototype.setItem,temporizador;
+function lerSync(){try{return JSON.parse(localStorage.getItem(KS))||{t:{},sujo:{}}}catch(e){return{t:{},sujo:{}}}}
+function gravarSync(o){try{_set.call(localStorage,KS,JSON.stringify(o))}catch(e){}}
+Storage.prototype.setItem=function(k,v){_set.call(this,k,v);
+  if(this===localStorage&&typeof k==='string'&&k.indexOf('pv-')===0){var sy=lerSync();sy.t[k]=Date.now();sy.sujo[k]=true;gravarSync(sy);agendar()}};
+function agendar(){clearTimeout(temporizador);temporizador=setTimeout(function(){var s=ler();if(s.codigo&&s.ok)sincronizar(s.codigo)},2500)}
+function recarregar(){var u=+sessionStorage.getItem('ec-rc')||0;if(Date.now()-u<30000)return;sessionStorage.setItem('ec-rc',Date.now());location.reload()}
+// No iPhone/iPad o navegador e o ícone da tela inicial guardam dados separados; esta impressão
+// (modelo de tela, sistema, fuso) deixa o servidor reconhecer que é o mesmo aparelho.
+function c53(str,seed){var h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(var i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0')}
+function impressao(){var ua=navigator.userAgent||'';
+  if(!(/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)))return null;
+  var m=ua.match(/\(([^)]*)\)/),plat=m?m[1]:'',w=Math.min(screen.width,screen.height),h=Math.max(screen.width,screen.height),tz='';
+  try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){}
+  var base=[plat,w,h,window.devicePixelRatio||1,tz].join('|');return 'fp'+c53(base,1)+c53(base,2)}
+function sincronizar(codigo,semRecarga){
+  var sy=lerSync(),enviar={},enviados={},novas={};
+  for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.indexOf('pv-')!==0)continue;
+    if(sy.t[k]===undefined){sy.t[k]=1;sy.sujo[k]=true;novas[k]=true}
+    if(sy.sujo[k]){enviar[k]={v:localStorage.getItem(k),t:sy.t[k]};enviados[k]=sy.t[k]}}
+  gravarSync(sy);
+  var corpo={acao:'sincronizar',codigo:codigo,aparelho:aparelhoId(),enviar:enviar},fp=impressao();if(fp)corpo.fp=fp;
+  var txt=JSON.stringify(corpo);
+  return fetch(URL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:txt,keepalive:txt.length<60000}).then(function(r){return r.json()}).then(function(r){
+    if(!r.ok)return r;
+    var sy2=lerSync(),aplicou=false,d=r.dados||{};
+    Object.keys(enviados).forEach(function(k){if(sy2.t[k]===enviados[k])delete sy2.sujo[k]});
+    Object.keys(d).forEach(function(k){var x=d[k];if(!x||typeof x.v!=='string')return;var tl=sy2.t[k]||0;
+      if(x.t>tl||novas[k]){if(localStorage.getItem(k)!==x.v){_set.call(localStorage,k,x.v);aplicou=true}sy2.t[k]=x.t;delete sy2.sujo[k]}});
+    gravarSync(sy2);r.aplicou=aplicou;
+    if(aplicou&&!semRecarga)recarregar();
+    return r});
 }
 var MSG={invalido:'Código não encontrado. Confira e tente de novo.',bloqueado:'Este código está bloqueado. Fale com quem vendeu o acesso.',vencido:'Este código venceu. Fale com quem vendeu o acesso.',
   limite:'Este código já está liberado no número máximo de aparelhos.',muitas:'Muitas tentativas. Espere alguns minutos.',erro:'Não deu certo agora. Tente de novo em instantes.'};
@@ -24,10 +57,11 @@ if(st.codigo&&st.ok&&agora-st.ok<DIAS_OFFLINE*864e5){
   // Sem internet, segue valendo até o prazo offline; com internet, código apagado ou bloqueado trava.
   reconferir(st.codigo);
 }else trancar();
-document.addEventListener('visibilitychange',function(){var s=ler();
-  if(document.visibilityState==='visible'&&s.codigo&&Date.now()-(s.ok||0)>RECONFERIR_MIN*6e4)reconferir(s.codigo)});
+document.addEventListener('visibilitychange',function(){var s=ler();if(!s.codigo)return;
+  if(document.visibilityState==='visible'){if(Date.now()-(s.ok||0)>RECONFERIR_MIN*6e4)reconferir(s.codigo)}
+  else{var sy=lerSync();if(Object.keys(sy.sujo).length)sincronizar(s.codigo).catch(function(){})}});
 function reconferir(codigo){
-  chamar(codigo).then(function(r){
+  sincronizar(codigo).then(function(r){
     var s=ler();
     if(r.ok){s.ok=Date.now();s.nome=r.nome;gravar(s);if(root.classList.contains('ec-trava'))liberar()}
     else if(r.motivo&&r.motivo!=='erro'&&r.motivo!=='muitas'){delete s.ok;delete s.codigo;gravar(s);trancar();aviso(MSG[r.motivo]||'')}
@@ -57,8 +91,8 @@ function mostrar(){
     document.getElementById('ec-form').addEventListener('submit',function(ev){
       ev.preventDefault();var codigo=inp.value;if(codigo.length<13){aviso(MSG.invalido);return}
       btn.disabled=true;btn.textContent='Conferindo...';aviso('');
-      chamar(codigo).then(function(r){
-        if(r.ok){var s=ler();s.codigo=codigo;s.ok=Date.now();s.nome=r.nome;gravar(s);liberar()}
+      sincronizar(codigo,true).then(function(r){
+        if(r.ok){var s=ler();s.codigo=codigo;s.ok=Date.now();s.nome=r.nome;gravar(s);liberar();if(r.aplicou)recarregar()}
         else aviso(MSG[r.motivo]||MSG.erro)
       }).catch(function(){aviso('Sem conexão com a internet. Conecte e tente de novo.')})
       .then(function(){btn.disabled=false;btn.textContent='Entrar'});
